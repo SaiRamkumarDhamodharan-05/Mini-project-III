@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: phishguard-flask-url
+    env: python
+    branch: render_dep
+    plan: free
+    buildCommand: python -m pip install --upgrade pip setuptools wheel && pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PORT
+        value: "7000"
+      - key: FLASK_ENV
+        value: "production"
+      - key: MODEL_PATH
+        value: "models/phishing_model_optimized.pkl"
+
+  - type: web
+    name: phishguard-flask-text
+    env: python
+    branch: render_dep
+    plan: free
+    buildCommand: python -m pip install --upgrade pip setuptools wheel && pip install -r requirements.txt
+    startCommand: gunicorn app_text:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PORT
+        value: "5002"
+      - key: FLASK_ENV
+        value: "production"
+      - key: MODEL_PATH
+        value: "models/phishing_text_model.pkl"
+
+  - type: web
+    name: phishguard-app
+    env: node
+    branch: render_dep
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run start
+    envVars:
+      - key: NODE_ENV
+        value: "production"
+      - key: MONGODB_URI
+        value: ""
+      - key: SESSION_SECRET
+        value: ""
+      - key: FLASK_URL
+        value: "https://phishguard-flask-url.onrender.com"
+      - key: FLASK_TEXT_URL
+        value: "https://phishguard-flask-text.onrender.com"
