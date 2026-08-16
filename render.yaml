@@ -1,49 +1,75 @@
+# Render Blueprint for PhishGuard.
+#
+# NOTE: service names must be globally unique on Render. If any of these are
+# already taken you will get a name error - add a suffix (e.g. -sai) to the
+# name AND to the matching URL in the phishguard-app envVars below.
+#
+# Secrets (MONGODB_URI, SESSION_SECRET, GOOGLE_*) are marked sync:false, which
+# means Render will prompt you for them in the dashboard instead of reading
+# them from this file. Never commit real credentials here.
+
 services:
+  # ---------------------------------------------------------------- URL model
   - type: web
     name: phishguard-flask-url
-    env: python
+    runtime: python
     branch: render_dep
     plan: free
     buildCommand: python -m pip install --upgrade pip setuptools wheel && pip install -r requirements.txt
-    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 180
+    healthCheckPath: /health
     envVars:
-      - key: PORT
-        value: "7000"
-      - key: FLASK_ENV
-        value: "production"
+      - key: PYTHON_VERSION
+        value: "3.11.9"
       - key: MODEL_PATH
-        value: "models/phishing_model_optimized.pkl"
+        value: models/phishing_model_optimized.pkl
+      - key: ALLOWED_ORIGINS
+        value: https://phishguard-app.onrender.com
+      - key: MONGODB_URI
+        sync: false
 
+  # --------------------------------------------------------- Email/SMS model
   - type: web
     name: phishguard-flask-text
-    env: python
+    runtime: python
     branch: render_dep
     plan: free
     buildCommand: python -m pip install --upgrade pip setuptools wheel && pip install -r requirements.txt
-    startCommand: gunicorn app_text:app --bind 0.0.0.0:$PORT
+    startCommand: gunicorn app_text:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 180
+    healthCheckPath: /health
     envVars:
-      - key: PORT
-        value: "5002"
-      - key: FLASK_ENV
-        value: "production"
+      - key: PYTHON_VERSION
+        value: "3.11.9"
       - key: MODEL_PATH
-        value: "models/phishing_text_model.pkl"
+        value: models/phishing_text_model.pkl
+      - key: ALLOWED_ORIGINS
+        value: https://phishguard-app.onrender.com
 
+  # ------------------------------------------------------------ Node frontend
   - type: web
     name: phishguard-app
-    env: node
+    runtime: node
     branch: render_dep
     plan: free
-    buildCommand: npm install
-    startCommand: npm run start
+    buildCommand: npm ci --omit=dev || npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
     envVars:
+      - key: NODE_VERSION
+        value: "20.11.1"
       - key: NODE_ENV
-        value: "production"
-      - key: MONGODB_URI
-        value: ""
-      - key: SESSION_SECRET
-        value: ""
+        value: production
       - key: FLASK_URL
-        value: "https://phishguard-flask-url.onrender.com"
+        value: https://phishguard-flask-url.onrender.com
       - key: FLASK_TEXT_URL
-        value: "https://phishguard-flask-text.onrender.com"
+        value: https://phishguard-flask-text.onrender.com
+      - key: MONGODB_URI
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CALLBACK_URL
+        value: https://phishguard-app.onrender.com/auth/google/callback

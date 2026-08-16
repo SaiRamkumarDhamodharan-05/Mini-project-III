@@ -5,3 +5,8 @@ __pycache__/
 *.log
 .wdm/
 .DS_Store
+.mypy_cache/
+
+# large / unused model artifacts - not needed at runtime
+models/phishing_model_30.pkl
+models/phishing_model.pkl
